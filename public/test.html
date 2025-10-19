@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test API Retrait</title>
+</head>
+<body>
+    <h2>Test appel AJAX vers /api/compte-par-numero</h2>
+
+    <label>Type de compte :</label>
+    <input type="text" id="type" value="epargne"><br><br>
+
+    <label>Numéro de compte :</label>
+    <input type="text" id="numero" value="Z02072500001"><br><br>
+
+    <button id="tester">🔍 Tester l'API</button>
+
+    <pre id="resultat"></pre>
+
+    <script>
+        document.getElementById('tester').addEventListener('click', () => {
+    const type = document.getElementById('type').value.trim();
+    const numero = document.getElementById('numero').value.trim();
+
+    const url = `/api/compte-par-numero?type=${type}&numero=${numero}`;
+    console.log('➡️ URL appelée:', url);
+
+    fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('resultat').textContent = JSON.stringify(data, null, 2);
+        })
+        .catch(err => {
+            document.getElementById('resultat').textContent = 'Erreur lors de l’appel API';
+        });
+});
+
+    </script>
+</body>
+</html>

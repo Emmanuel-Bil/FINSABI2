@@ -1,0 +1,390 @@
+@extends('adminlte::page')
+
+@section('title', 'Cotisations')
+
+@section('content_header')
+    <h1 class="text-center text-primary">💸 Cotisations Journalières par Zone</h1>
+@stop
+
+@section('content')
+
+{{-- 🔘 Sélection de la zone + solde --}}
+<div class="card shadow mb-3">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <x-adminlte-select name="zone_id" label="🌍 Sélectionner une zone" id="zone_id">
+                    <option value="">-- Choisir une zone --</option>
+                    @foreach ($zones as $zone)
+                        <option value="{{ $zone->id }}">{{ $zone->code_zone }} - {{ $zone->nom }}</option>
+                    @endforeach
+                </x-adminlte-select>
+            </div>
+            <div class="col-md-6">
+                <div id="solde-zone" class="alert alert-info mt-4 d-none">
+                    💰 <strong>Solde zone :</strong> <span id="montant-solde">--</span> FCFA
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- 🔍 Rechercher Compte --}}
+<div class="card shadow mb-4">
+    <div class="card-header bg-gradient-primary text-white">
+        <h4 class="mb-0">➕ Ajouter une Cotisation</h4>
+    </div>
+    <div class="card-body">
+        <form id="form-add-cotisation">
+            @csrf
+
+            <div class="row">
+                <div class="col-md-6">
+                    <label>🔎 Numéro de compte</label>
+                    <input type="text" id="numero_compte" class="form-control" placeholder="Ex: Z02072500001" required>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="button" class="btn btn-info w-100" id="btn-rechercher">🔍 Rechercher</button>
+                </div>
+            </div>
+
+            <div class="row mt-3">
+                <div class="col-md-3">
+                    <label>Membre</label>
+                    <input type="text" id="membre" class="form-control" disabled>
+                </div>
+                <div class="col-md-2">
+                    <label>Mise</label>
+                    <input type="text" id="mise" class="form-control" disabled>
+                </div>
+                <div class="col-md-2">
+                    <label>Montant</label>
+                    <input type="number" id="montant" class="form-control" min="100">
+                </div>
+                <div class="col-md-2">
+                    <label>Position</label>
+                    <input type="text" id="position" class="form-control" readonly>
+                    <input type="hidden" id="position_hidden" name="position">
+                </div>
+                <div class="col-md-2">
+                    <label>Niveau</label>
+                    <input type="text" id="niveau" class="form-control" readonly>
+                    <input type="hidden" id="niveau_hidden" name="niveau">
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="submit" class="btn btn-success w-100">➕</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- 🧾 Panier --}}
+<div class="card shadow">
+    <div class="card-header bg-gradient-dark text-white">
+        <h4 class="mb-0">🧾 Panier des Cotisations</h4>
+    </div>
+    <div class="card-body">
+        <form id="form-panier" action="{{ route('cotisations.validerPanier') }}" method="POST">
+            @csrf
+
+            <input type="hidden" name="zone_id" id="zone_id_hidden" value="">
+            <input type="hidden" name="ouvrir_cycle" id="ouvrir_cycle" value="non">
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm" id="table-panier">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Membre</th>
+                            <th>Numéro</th>
+                            <th>Mise</th>
+                            <th>Niveau</th>
+                            <th style="min-width:200px">Progression</th>
+                            <th>Montant</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="row mt-3 align-items-center">
+                <div class="col-md-6">
+                    <button type="button" class="btn btn-primary" id="btn-valider" disabled>
+                        ✅ Valider les cotisations
+                    </button>
+                </div>
+                <div class="col-md-6 text-end">
+                    <h5 class="mb-0">
+                        💰 <strong>Total cotisé :</strong> <span id="total-montant" class="text-success fw-bold">0</span> FCFA
+                    </h5>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal pour nouveau cycle --}}
+<div class="modal fade" id="cycleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-2xl shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">⚙️ Nouveau Cycle</h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="cycle-message"></p>
+
+                <div id="changerMiseDiv" class="mt-3 d-none">
+                    <label for="nouvelle_mise">Nouvelle mise (optionnel)</label>
+                    <input type="number" class="form-control" id="nouvelle_mise" placeholder="Ex: 500" min="100">
+                </div>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-secondary" id="btnNon">❌ Non</button>
+                <button type="button" class="btn btn-primary" id="btnOui">✔️ Oui</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" name="nouvelle_mise" id="nouvelle_mise_hidden" value="">
+
+@stop
+
+@section('js')
+<script>
+    let panier = []
+    let zoneId = null
+    let soldeZone = 0
+    let compteActuel = null
+
+    const zoneSelect = document.getElementById('zone_id')
+    const soldeDiv = document.getElementById('solde-zone')
+    const montantSolde = document.getElementById('montant-solde')
+    const zoneIdHidden = document.getElementById('zone_id_hidden')
+
+    const numeroCompteInput = document.getElementById('numero_compte')
+    const btnRechercher = document.getElementById('btn-rechercher')
+    const membreInput = document.getElementById('membre')
+    const miseInput = document.getElementById('mise')
+    const montantInput = document.getElementById('montant')
+    const positionInput = document.getElementById('position')
+    const positionHidden = document.getElementById('position_hidden')
+    const niveauInput = document.getElementById('niveau')
+    const niveauHidden = document.getElementById('niveau_hidden')
+    const btnValider = document.getElementById('btn-valider')
+    const formPanier = document.getElementById('form-panier')
+
+    // ✅ Changer de zone
+    zoneSelect.addEventListener('change', () => {
+        zoneId = zoneSelect.value
+        zoneIdHidden.value = zoneId
+        soldeDiv.classList.add('d-none')
+        compteActuel = null
+        clearForm()
+
+        if (!zoneId) return
+
+        fetch(`/api/zones/${zoneId}/solde`)
+            .then(res => res.json())
+            .then(data => {
+                soldeZone = parseFloat(data.solde || 0)
+                montantSolde.textContent = soldeZone.toLocaleString()
+                soldeDiv.classList.remove('d-none')
+            })
+    })
+
+    // 🔍 Rechercher compte
+    btnRechercher.addEventListener('click', () => {
+        compteActuel = null
+        const numero = numeroCompteInput.value.trim()
+        if (!numero || !zoneId) return alert("Remplir la zone et le numéro du compte")
+
+        fetch(`/api/compte-par-numero?type=tontine&numero=${encodeURIComponent(numero)}&zone_id=${zoneId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    clearForm()
+                    return alert("❌ Compte introuvable.")
+                }
+                compteActuel = data
+                membreInput.value = `${data.membre.nom} ${data.membre.prenom}`
+                miseInput.value = data.mise
+                montantInput.value = data.mise
+                positionInput.value = data.position
+                positionHidden.value = data.position
+                niveauInput.value = data.niveau ?? ''
+                niveauHidden.value = data.niveau ?? ''
+            })
+            .catch(() => alert("Erreur lors de la recherche du compte."))
+    })
+
+    // ➕ Ajouter au panier
+    document.getElementById('form-add-cotisation').addEventListener('submit', e => {
+        e.preventDefault()
+        if (!compteActuel) return alert("🔍 Veuillez rechercher un compte valide.")
+
+        const montant = parseFloat(montantInput.value)
+        if (isNaN(montant) || montant <= 0) return alert("Montant invalide.")
+        if (montant > soldeZone) return alert("💸 Solde zone insuffisant.")
+
+        const mise = parseFloat(compteActuel.mise)
+        const positionsAjoutees = Math.floor(montant / mise)
+        let nouvellePosition = parseInt(compteActuel.position) + positionsAjoutees
+
+        // 🚫 Blocage uniquement si > 31
+        if (nouvellePosition > 31) {
+            const today = new Date()
+            const msg = (today.getDate() < 22)
+                ? "👉 Le cycle actuel est plein (31/31). Voulez-vous ouvrir un nouveau cycle ?"
+                : "👉 Le cycle actuel est plein (31/31). Voulez-vous reporter au mois prochain ?"
+            document.getElementById('cycle-message').textContent = msg
+            $('#cycleModal').modal('show')
+            return
+        }
+
+        const dejaAjoute = panier.some(p => p.souscription_id === compteActuel.souscription_id)
+        if (dejaAjoute) return alert("⚠️ Ce compte est déjà dans le panier.")
+
+        panier.push({
+            compte_id: compteActuel.id,
+            souscription_id: compteActuel.souscription_id,
+            nom: `${compteActuel.membre.nom} ${compteActuel.membre.prenom}`,
+            numero: compteActuel.numero_compte,
+            mise: compteActuel.mise,
+            montant: montant,
+            position: nouvellePosition,
+            niveau: compteActuel.niveau ?? ''
+        })
+
+        soldeZone -= montant
+        montantSolde.textContent = soldeZone.toLocaleString()
+        renderPanier()
+        clearForm()
+    })
+
+    function renderPanier() {
+        const tbody = document.querySelector('#table-panier tbody')
+        const totalSpan = document.getElementById('total-montant')
+        tbody.innerHTML = ''
+        let total = 0
+
+        panier.forEach((p, i) => {
+            total += parseFloat(p.montant)
+            const position = Math.min(parseInt(p.position) || 0, 31)
+            const progressPercent = Math.round((position / 31) * 100)
+            const reste = Math.max(0, 31 - position)
+
+            let barClass = 'bg-danger'
+            if (progressPercent >= 70 && progressPercent < 100) barClass = 'bg-warning'
+            if (progressPercent >= 100) barClass = 'bg-success'
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td><input type="hidden" name="cotisations[${i}][souscription_id]" value="${p.souscription_id}">${p.nom}</td>
+                    <td>${p.numero}</td>
+                    <td>${p.mise}</td>
+                    <td>${p.niveau}</td>
+                    <td style="min-width:220px">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1 me-2">
+                                <div class="progress" style="height:22px;">
+                                    <div class="progress-bar ${barClass}" role="progressbar" style="width: ${progressPercent}%">
+                                        ${position}/31
+                                    </div>
+                                </div>
+                            </div>
+                            <small class="text-muted">${reste} reste</small>
+                        </div>
+                    </td>
+                    <td><input type="number" class="form-control" name="cotisations[${i}][montant]" value="${p.montant}" required></td>
+                    <td><button type="button" class="btn btn-danger btn-sm" onclick="removePanier(${i})">🗑</button></td>
+                </tr>
+            `
+        })
+
+        totalSpan.textContent = total.toLocaleString()
+        btnValider.disabled = panier.length === 0
+    }
+
+    function removePanier(index) {
+        soldeZone += panier[index].montant
+        montantSolde.textContent = soldeZone.toLocaleString()
+        panier.splice(index, 1)
+        renderPanier()
+    }
+
+    function clearForm() {
+        membreInput.value = ''
+        miseInput.value = ''
+        montantInput.value = ''
+        positionInput.value = ''
+        positionHidden.value = ''
+        niveauInput.value = ''
+        niveauHidden.value = ''
+        compteActuel = null
+    }
+
+    // ✅ Validation
+    btnValider.addEventListener('click', e => {
+        e.preventDefault()
+        if (!panier || panier.length === 0) return
+
+        const cycleDepasse = panier.some(p => parseInt(p.position) > 31)
+
+        if (cycleDepasse) {
+            const today = new Date()
+            const msg = (today.getDate() < 22)
+                ? "👉 Cycle dépassé. Voulez-vous ouvrir un nouveau cycle ?"
+                : "👉 Cycle dépassé. Voulez-vous reporter au mois prochain ?"
+            document.getElementById('cycle-message').textContent = msg
+            $('#cycleModal').modal('show')
+        } else {
+            formPanier.submit()
+        }
+    })
+
+    // ✅ Actions modale
+    document.getElementById('btnOui').addEventListener('click', () => {
+        document.getElementById('ouvrir_cycle').value = 'oui'
+
+        const today = new Date()
+        if (today.getDate() < 22) {
+            const nouvelleMise = document.getElementById('nouvelle_mise').value.trim()
+            if (nouvelleMise && !isNaN(nouvelleMise) && parseFloat(nouvelleMise) > 0) {
+                document.getElementById('nouvelle_mise_hidden').value = nouvelleMise
+            } else {
+                document.getElementById('nouvelle_mise_hidden').value = ''
+            }
+        } else {
+            document.getElementById('nouvelle_mise_hidden').value = ''
+        }
+
+        $('#cycleModal').modal('hide')
+        formPanier.submit()
+    })
+
+    document.getElementById('btnNon').addEventListener('click', () => {
+        const today = new Date()
+        if (today.getDate() < 22) {
+            $('#cycleModal').modal('hide')
+            return
+        }
+        document.getElementById('ouvrir_cycle').value = 'non'
+        document.getElementById('nouvelle_mise_hidden').value = ''
+        $('#cycleModal').modal('hide')
+        formPanier.submit()
+    })
+
+    $('#cycleModal').on('show.bs.modal', function () {
+        const today = new Date()
+        if (today.getDate() < 22) {
+            document.getElementById('changerMiseDiv').classList.remove('d-none')
+        } else {
+            document.getElementById('changerMiseDiv').classList.add('d-none')
+        }
+    })
+</script>
+@stop
